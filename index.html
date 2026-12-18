@@ -46,7 +46,7 @@ th,td{padding:8px;border-bottom:1px solid #293852;text-align:left;font-variant-n
 <header>
   <div>
     <h1>小台 MTX 主力策略訊號監控／模擬單（唯讀模式）</h1>
-    <div class="meta">更新時間：2026-12-18T12:46:05+08:00 ｜ 合約：MXFA7 ｜ 最新行情：2026-12-18 12:46:00（38,605） ｜ 已收小時 K 最後分棒：2026-12-18 12:44:00 ｜ 模擬起算：2002-01-01</div>
+    <div class="meta">更新時間：2026-12-18T13:14:34+08:00 ｜ 合約：MXFA7 ｜ 最新行情：2026-12-18 12:46:00（38,605） ｜ 已收小時 K 最後分棒：2026-12-18 12:44:00 ｜ 模擬起算：2002-01-01</div>
   </div>
   <div class="header-right">
     <button id="autorefresh" class="refresh-btn" type="button" data-interval="60">自動刷新</button>
@@ -109,17 +109,57 @@ function render(){
   }
   const drawLine=(col,scale,color)=>{let p=null;for(let i=0;i<v.length;i++){if(v[i][col]==null)continue;const q=[x(i),scale(v[i][col])];if(p)ln(p[0],p[1],q[0],q[1],color);p=q;}};
   if(cur.sma){drawLine(7,y,'#6fb4ff');lb('日線 SMA60',a,18,'#6fb4ff');}
+  const sigStyle={
+    '多單進場':{shape:'up',color:'#ff4d6d',short:'多進'},
+    '多單平倉':{shape:'diamond',color:'#ffd166',short:'多平'},
+    '空單進場':{shape:'down',color:'#2ee6a6',short:'空進'},
+    '空單回補':{shape:'circle',color:'#38bdf8',short:'空補'}
+  };
+  let lx=cur.sma?a+92:a;
+  const drawMark=(shape,mx,my,r,color)=>{
+    ctx.save();ctx.fillStyle=color;ctx.strokeStyle='#0b111e';ctx.lineWidth=2;ctx.beginPath();
+    if(shape==='up'){ctx.moveTo(mx,my-r);ctx.lineTo(mx+r*.92,my+r*.78);ctx.lineTo(mx-r*.92,my+r*.78);ctx.closePath();}
+    else if(shape==='down'){ctx.moveTo(mx,my+r);ctx.lineTo(mx+r*.92,my-r*.78);ctx.lineTo(mx-r*.92,my-r*.78);ctx.closePath();}
+    else if(shape==='diamond'){ctx.moveTo(mx,my-r);ctx.lineTo(mx+r*.9,my);ctx.lineTo(mx,my+r);ctx.lineTo(mx-r*.9,my);ctx.closePath();}
+    else{ctx.arc(mx,my,r*.78,0,Math.PI*2);}
+    ctx.fill();ctx.stroke();ctx.restore();
+  };
+  for(const [name,st] of Object.entries(sigStyle)){
+    if(lx+54<b){drawMark(st.shape,lx+5,14,5,st.color);lb(st.short,lx+14,18,'#cbd8ec');lx+=54;}
+  }
   for(const p of [40,50,60]){ln(a,ry(p),b,ry(p),'#334663');lb(String(p),b+6,ry(p)+4);}
   drawLine(5,ry,'#72b7ff');drawLine(6,ry,'#ffd475');
   lb('日線 RSI('+cur.daily+')',a,335,'#72b7ff');lb('小時 RSI('+cur.hour+')',a+130,335,'#ffd475');
+  const placed=[],marksByIdx=new Map();
   for(const [idx,price,kind] of cur.marks){
     if(idx<lo||idx>=hi)continue;
-    const sign={'多單進場':'▲','多單平倉':'▼','空單進場':'◆','空單回補':'◇'}[kind]||'●';
-    lb(sign,x(idx-lo)-5,y(price)+4,kind.includes('空')?'#ffd37a':'#ff8ea3');
+    if(!marksByIdx.has(idx))marksByIdx.set(idx,[]);
+    marksByIdx.get(idx).push([price,kind]);
+    const st=sigStyle[kind]||{shape:'circle',color:'#ff8ea3',short:kind};
+    const mx=x(idx-lo),my=y(price),r=7;
+    drawMark(st.shape,mx,my,r,st.color);
+    const txt=fmt(Math.round(price));
+    ctx.font='600 11px system-ui';
+    const tw=ctx.measureText(txt).width+8,th=16;
+    const preferBelow=(st.shape==='up'||st.shape==='circle');
+    const cands=preferBelow?[my+r+4,my-r-th-4]:[my-r-th-4,my+r+4];
+    for(const by of cands){
+      const bx=Math.max(a,Math.min(b-tw,mx-tw/2));
+      if(by<top+2||by+th>bot-2)continue;
+      const overlap=placed.some(([px1,py1,px2,py2])=>!(bx+tw+3<px1||bx>px2+3||by+th+2<py1||by>py2+2));
+      if(!overlap){
+        placed.push([bx,by,bx+tw,by+th]);
+        ctx.fillStyle='rgba(11,17,30,0.88)';ctx.strokeStyle=st.color;ctx.lineWidth=1;
+        ctx.fillRect(bx,by,tw,th);ctx.strokeRect(bx,by,tw,th);
+        ctx.fillStyle='#eef4ff';ctx.fillText(txt,bx+4,by+12);
+        break;
+      }
+    }
   }
   if(hover!=null&&hover>=lo&&hover<hi){
     const k=cur.bars[hover];ln(x(hover-lo),top,x(hover-lo),h-28,'#6a82a6');
-    detail.textContent=k[0]+'｜開 '+fmt(k[1])+' 高 '+fmt(k[2])+' 低 '+fmt(k[3])+' 收 '+fmt(k[4])+'｜日RSI '+fmt(k[5])+' 時RSI '+fmt(k[6])+(cur.sma?' SMA60 '+fmt(k[7]):'');
+    const hm=(marksByIdx.get(hover)||[]).map(([p,kd])=>kd+' '+fmt(p)).join('、');
+    detail.textContent=k[0]+'｜開 '+fmt(k[1])+' 高 '+fmt(k[2])+' 低 '+fmt(k[3])+' 收 '+fmt(k[4])+'｜日RSI '+fmt(k[5])+' 時RSI '+fmt(k[6])+(cur.sma?' SMA60 '+fmt(k[7]):'')+(hm?'｜訊號：'+hm:'');
   }else detail.textContent=v[0][0]+' ～ '+v.at(-1)[0]+'（共 '+v.length+' 根完成小時棒）';
 }
 sel.onchange=loadStrat;
