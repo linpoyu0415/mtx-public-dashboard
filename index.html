@@ -47,7 +47,7 @@ tr.open-row{background:#1c2e4a;color:#ffe6a3}tr.open-row td{font-weight:600}
 <header>
   <div>
     <h1>小台 MTX 主力策略訊號監控／模擬單（唯讀模式）</h1>
-    <div class="meta">更新時間：2026-12-26T11:43:22+08:00 ｜ 合約：MXFA7 ｜ 最新行情：2026-12-25 04:59:00（37,991） ｜ 已收小時 K 最後分棒：2026-12-25 04:59:00 ｜ 模擬起算：2002-01-01</div>
+    <div class="meta">更新時間：2026-12-26T12:14:06+08:00 ｜ 合約：MXFA7 ｜ 最新行情：2026-12-25 04:59:00（37,991） ｜ 已收小時 K 最後分棒：2026-12-25 04:59:00 ｜ 模擬起算：2002-01-01</div>
   </div>
   <div class="header-right">
     <button id="autorefresh" class="refresh-btn" type="button" data-interval="60">自動刷新</button>
@@ -87,8 +87,9 @@ function loadStrat(){
   try{localStorage.setItem('mtx_selected_strategy',sel.value);}catch(_){}
   cur=payload[sel.value];
   const tb=document.getElementById('trades');tb.replaceChildren();
-  if(cur.open_trade){
-    const ot=cur.open_trade,tr=tb.insertRow();tr.className='open-row';
+  const openList=Array.isArray(cur.open_trades)?cur.open_trades:(cur.open_trade?[cur.open_trade]:[]);
+  for(const ot of openList){
+    const tr=tb.insertRow();tr.className='open-row';
     [ot.side===1?'多（持倉中）':'空（持倉中）',ot.entry_time.slice(0,16),fmt(ot.entry_price),ot.planned_exit?('未平倉（預定 '+ot.planned_exit+'）'):'未平倉','現價 '+fmt(ot.current_price),(ot.pts>=0?'+':'')+fmt(ot.pts)+'（未實現）'].forEach(v=>tr.insertCell().textContent=v);
   }
   for(const t of [...cur.trades].reverse()){
